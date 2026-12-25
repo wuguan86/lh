@@ -25,7 +25,7 @@ class Settings:
     stock_output_file: Path | None = None
     stock_divergence_output_file: Path | None = None
     cookie_secure: bool = False
-    enable_scheduler: bool = True
+    enable_scheduler: bool = False
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -57,5 +57,5 @@ class Settings:
                 )
             ),
             cookie_secure=_env_bool("COOKIE_SECURE", False),
-            enable_scheduler=_env_bool("ENABLE_SCHEDULER", True),
+            enable_scheduler=_env_bool("ENABLE_SCHEDULER", False),
         )

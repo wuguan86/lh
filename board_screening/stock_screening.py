@@ -6,7 +6,6 @@ import logging
 import time
 from typing import Callable
 
-import akshare as ak
 import pandas as pd
 
 from board_pattern_screener import analyze_board_pattern, get_date_range, get_min_wave_rise_rate
@@ -14,7 +13,7 @@ from board_screening.divergence_screening import get_divergence_date_range
 from board_screening.macd_divergence import analyze_macd_divergence
 from board_screening.market_data import REQUEST_SLEEP_SECONDS, aggregate_completed_timeframes
 from board_screening.models import ScreeningOutput
-from board_screening.scheduler import fetch_latest_trade_date
+from board_screening.scheduler import fetch_latest_trade_date, fetch_trade_calendar
 from board_screening.stock_market_data import (
     CachedStockKlineProvider,
     StockInfo,
@@ -89,14 +88,14 @@ def run_stock_equal_decline_screening(
 def run_stock_divergence_screening(
     kline_provider: CachedStockKlineProvider,
     stock_provider: StockProvider = get_eligible_stocks,
-    calendar_fetcher: Callable[[], pd.DataFrame] = ak.tool_trade_date_hist_sina,
+    calendar_fetcher: Callable[[], pd.DataFrame] | None = None,
 ) -> ScreeningOutput:
     """遍历沪深大市值个股并输出日、周、月 MACD 底背离。"""
     warning_messages: list[str] = []
     stocks = stock_provider(warning_messages)
     if not stocks:
         raise RuntimeError("未获取到总市值大于 300 亿元的沪深 A 股")
-    trade_calendar = calendar_fetcher()
+    trade_calendar = (calendar_fetcher or fetch_trade_calendar)()
     latest_trade_date = fetch_latest_trade_date(lambda: trade_calendar)
     start_date, end_date = get_divergence_date_range()
     logging.info(

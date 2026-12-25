@@ -17,6 +17,16 @@ from board_screening.jobs import ScheduledRunService
 SHANGHAI_TIMEZONE = ZoneInfo("Asia/Shanghai")
 
 
+def fetch_trade_calendar() -> pd.DataFrame:
+    """兼容 AkShare 交易日历接口改名，优先使用新接口。"""
+    calendar_fetcher = getattr(ak, "calendar_trade_date_hist_sina", None)
+    if calendar_fetcher is None:
+        calendar_fetcher = getattr(ak, "tool_trade_date_hist_sina", None)
+    if calendar_fetcher is None:
+        raise RuntimeError("当前 AkShare 版本缺少新浪交易日历接口")
+    return calendar_fetcher()
+
+
 def latest_trade_date_from_calendar(calendar_df: pd.DataFrame, today: str) -> str:
     """从交易日历中选择不晚于指定日期的最近交易日。"""
     if calendar_df.empty or "trade_date" not in calendar_df.columns:
@@ -29,14 +39,15 @@ def latest_trade_date_from_calendar(calendar_df: pd.DataFrame, today: str) -> st
 
 
 def fetch_latest_trade_date(
-    calendar_fetcher: Callable[[], pd.DataFrame] = ak.tool_trade_date_hist_sina,
+    calendar_fetcher: Callable[[], pd.DataFrame] | None = None,
     now: datetime | None = None,
 ) -> str:
     current_time = now or datetime.now(SHANGHAI_TIMEZONE)
     cutoff_date = current_time.date()
     if current_time.timetz().replace(tzinfo=None) < time(18, 0):
         cutoff_date -= timedelta(days=1)
-    return latest_trade_date_from_calendar(calendar_fetcher(), cutoff_date.strftime("%Y-%m-%d"))
+    calendar_frame = (calendar_fetcher or fetch_trade_calendar)()
+    return latest_trade_date_from_calendar(calendar_frame, cutoff_date.strftime("%Y-%m-%d"))
 
 
 def resolve_screening_trade_date(
@@ -68,11 +79,12 @@ def resolve_screening_trade_date(
 
 def fetch_screening_trade_date(
     requested_trade_date: str | None = None,
-    calendar_fetcher: Callable[[], pd.DataFrame] = ak.tool_trade_date_hist_sina,
+    calendar_fetcher: Callable[[], pd.DataFrame] | None = None,
     now: datetime | None = None,
 ) -> str:
     """读取交易日历并解析本次筛选应使用的交易日。"""
-    return resolve_screening_trade_date(calendar_fetcher(), requested_trade_date, now)
+    calendar_frame = (calendar_fetcher or fetch_trade_calendar)()
+    return resolve_screening_trade_date(calendar_frame, requested_trade_date, now)
 
 
 def build_scheduler(service: ScheduledRunService) -> BackgroundScheduler:

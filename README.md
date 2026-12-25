@@ -51,8 +51,11 @@ python -m pip install -r requirements-dev.txt
 $env:APP_USERNAME = "admin"
 $env:APP_PASSWORD = "请替换为强密码"
 $env:SESSION_SECRET = "请替换为至少32位的随机字符串"
+$env:ENABLE_SCHEDULER = "false"
 uvicorn board_screening.web:create_default_app --factory --host 127.0.0.1 --port 8000 --workers 1
 ```
+
+本地启动默认不执行每日自动任务，需要筛选时在网页中手动点击“立即执行”。
 
 命令行默认仍执行等距下跌：
 

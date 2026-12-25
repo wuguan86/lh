@@ -6,13 +6,29 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import pytest
 
+import board_screening.scheduler as scheduler
 from board_screening.scheduler import (
     build_scheduler,
+    fetch_trade_calendar,
     fetch_latest_trade_date,
     latest_trade_date_from_calendar,
     resolve_screening_trade_date,
     submit_startup_catchup,
 )
+
+
+def test_fetch_trade_calendar_uses_renamed_akshare_api(monkeypatch) -> None:
+    calendar = pd.DataFrame({"trade_date": ["2026-07-24"]})
+
+    monkeypatch.setattr(scheduler.ak, "calendar_trade_date_hist_sina", lambda: calendar, raising=False)
+    monkeypatch.setattr(
+        scheduler.ak,
+        "tool_trade_date_hist_sina",
+        lambda: (_ for _ in ()).throw(AssertionError("不应调用旧接口")),
+        raising=False,
+    )
+
+    assert fetch_trade_calendar() is calendar
 
 
 class FakeScheduledService:
