@@ -301,6 +301,27 @@ class RunRepository:
             ).fetchone()
         return row is not None
 
+    def has_complete_successful_trade_date(
+        self,
+        trade_date: str,
+        strategy: str = STRATEGY_EQUAL_DECLINE,
+        universe: str = UNIVERSE_BOARD,
+    ) -> bool:
+        """只在没有数据警告时判定自动任务已完整完成。"""
+        validate_run_mode(strategy, universe)
+        with self._connect() as connection:
+            row = connection.execute(
+                """
+                SELECT 1 FROM runs
+                WHERE latest_trade_date = ? AND trigger_type = 'scheduled'
+                    AND status = 'succeeded' AND warning_count = 0
+                    AND strategy = ? AND universe = ?
+                LIMIT 1
+                """,
+                (trade_date, strategy, universe),
+            ).fetchone()
+        return row is not None
+
     def cleanup_old_runs(self, retention_days: int) -> int:
         cutoff = (_utc_now() - timedelta(days=retention_days)).isoformat()
         with self._connect() as connection:

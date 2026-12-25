@@ -141,6 +141,26 @@ def test_scheduled_service_skips_processed_trade_date(tmp_path) -> None:
     coordinator.shutdown()
 
 
+def test_scheduled_service_retries_warning_run_for_same_trade_date(tmp_path) -> None:
+    repository = RunRepository(tmp_path / "screening.db")
+    repository.initialize()
+    warning_run_id = repository.create_run("scheduled")
+    repository.finish_run(warning_run_id, "succeeded_with_warnings", "2026-07-24", 0, 1)
+    coordinator = RunCoordinator(
+        repository,
+        lambda: ScreeningOutput(records=(), warnings=(), latest_trade_date="2026-07-24"),
+        lambda _: None,
+    )
+    service = ScheduledRunService(repository, coordinator, lambda: "2026-07-24")
+
+    retry_run_id = service.check_and_submit()
+    coordinator.wait_for_idle(timeout=2)
+
+    assert retry_run_id is not None
+    assert repository.get_run(retry_run_id)["status"] == "succeeded"
+    coordinator.shutdown()
+
+
 def test_manual_run_does_not_suppress_scheduled_close_run(tmp_path) -> None:
     repository = RunRepository(tmp_path / "screening.db")
     repository.initialize()

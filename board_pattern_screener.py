@@ -381,6 +381,15 @@ def run_screening(
     if processed_board_count == 0 or not latest_trade_dates:
         raise RuntimeError("所有板块行情均获取失败")
 
+    logging.info(
+        "等距下跌筛选完成：板块总数 %s，成功处理 %s，命中 %s，警告 %s，最新交易日 %s。",
+        len(boards),
+        processed_board_count,
+        len(matched_records),
+        len(warning_messages),
+        max(latest_trade_dates),
+    )
+
     data_enricher = enricher or DataEnricher()
     enriched_records: list[dict[str, object]] = []
     for record in matched_records:

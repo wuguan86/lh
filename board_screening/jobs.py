@@ -171,7 +171,12 @@ class RunCoordinator:
                 len(output.warnings),
             )
             self.repository.cleanup_old_runs(self.retention_days)
-            logging.info("筛选任务 %s 执行完成，命中 %s 个标的。", run_id, len(output.records))
+            logging.info(
+                "筛选任务 %s 执行完成，命中 %s 个标的，警告 %s 条。",
+                run_id,
+                len(output.records),
+                len(output.warnings),
+            )
         except Exception as exc:
             logging.exception("筛选任务 %s 失败，原因：%s", run_id, exc)
             self.repository.finish_run(run_id, "failed", None, 0, 0, str(exc))
@@ -243,7 +248,11 @@ class ScheduledRunService:
             logging.warning("获取最新交易日失败，本次自动检查已跳过，原因：%s", exc)
             return None
         for universe, strategy in self.modes:
-            if self.repository.has_successful_trade_date(latest_trade_date, strategy, universe):
+            if self.repository.has_complete_successful_trade_date(
+                latest_trade_date,
+                strategy,
+                universe,
+            ):
                 continue
             if (universe, strategy) in attempted_modes:
                 continue

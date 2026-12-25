@@ -76,6 +76,11 @@ def test_repository_detects_successful_trade_date(tmp_path) -> None:
 
     assert repository.has_successful_trade_date("2026-07-24")
     assert not repository.has_successful_trade_date("2026-07-25")
+    assert not repository.has_complete_successful_trade_date("2026-07-24")
+
+    complete_run_id = repository.create_run("scheduled")
+    repository.finish_run(complete_run_id, "succeeded", "2026-07-25", 1, 0)
+    assert repository.has_complete_successful_trade_date("2026-07-25")
 
 
 def test_repository_deletes_runs_older_than_retention(tmp_path) -> None:
