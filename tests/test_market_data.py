@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import pandas as pd
 
+import board_screening.market_data as market_data
 from board_screening.market_data import (
     BoardInfo,
     CachedKlineProvider,
     KlineCache,
     aggregate_completed_timeframes,
+    fetch_board_kline_with_retry,
+    wait_between_boards,
 )
 
 
@@ -76,3 +79,46 @@ def test_period_aggregation_excludes_unfinished_week_and_month() -> None:
     assert timeframes["日线"].iloc[-1]["date"] == pd.Timestamp("2026-07-29")
     assert timeframes["周线"].iloc[-1]["date"] == pd.Timestamp("2026-07-24")
     assert timeframes["月线"].iloc[-1]["date"] == pd.Timestamp("2026-06-30")
+
+
+def test_board_kline_retries_after_requested_backoff_delays(monkeypatch) -> None:
+    attempts = 0
+    delays: list[float] = []
+
+    def fetcher(*_args) -> pd.DataFrame:
+        nonlocal attempts
+        attempts += 1
+        if attempts < 4:
+            raise ConnectionError("行情接口暂不可用")
+        return build_raw_frame()
+
+    monkeypatch.setattr(market_data.time, "sleep", delays.append)
+
+    result = fetch_board_kline_with_retry(
+        BoardInfo("概念", "测试板块"),
+        "20260101",
+        "20260109",
+        fetcher,
+    )
+
+    assert result is not None
+    assert attempts == 4
+    assert delays == [15, 45, 90]
+
+
+def test_board_interval_wait_is_random_and_skips_after_last_board(monkeypatch) -> None:
+    delays: list[float] = []
+    requested_bounds: list[tuple[float, float]] = []
+
+    def choose_interval(minimum: float, maximum: float) -> float:
+        requested_bounds.append((minimum, maximum))
+        return 1.75
+
+    monkeypatch.setattr(market_data.random, "uniform", choose_interval)
+    monkeypatch.setattr(market_data.time, "sleep", delays.append)
+
+    wait_between_boards(has_next_board=True)
+    wait_between_boards(has_next_board=False)
+
+    assert requested_bounds == [(1.5, 2.0)]
+    assert delays == [1.75]

@@ -37,7 +37,7 @@ def test_historical_divergence_uses_target_date_for_range_and_aggregation(monkey
 
     monkeypatch.setattr(screening, "aggregate_completed_timeframes", aggregate)
     monkeypatch.setattr(screening, "analyze_macd_divergence", lambda *_: None)
-    monkeypatch.setattr(screening.time, "sleep", lambda *_: None)
+    monkeypatch.setattr(screening, "wait_between_boards", lambda _: None)
 
     output = screening.run_divergence_screening(
         FakeKlineProvider(),

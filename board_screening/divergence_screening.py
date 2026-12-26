@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import time
 from datetime import date, datetime
 from typing import Callable
 
@@ -12,11 +11,11 @@ import pandas as pd
 from board_screening.enrichment import DataEnricher
 from board_screening.macd_divergence import analyze_macd_divergence
 from board_screening.market_data import (
-    REQUEST_SLEEP_SECONDS,
     BoardInfo,
     CachedKlineProvider,
     aggregate_completed_timeframes,
     get_all_boards,
+    wait_between_boards,
 )
 from board_screening.models import ScreeningOutput
 from board_screening.scheduler import fetch_trade_calendar, resolve_screening_trade_date
@@ -74,7 +73,7 @@ def run_divergence_screening(
         )
         warning_messages.extend(cached_result.warnings)
         if cached_result.frame is None:
-            time.sleep(REQUEST_SLEEP_SECONDS)
+            wait_between_boards(index < len(boards))
             continue
         processed_board_count += 1
         try:
@@ -98,7 +97,7 @@ def run_divergence_screening(
         except Exception as exc:
             logging.exception("分析【%s-%s】底背离失败，原因：%s", board.board_type, board.board_name, exc)
             warning_messages.append(f"【{board.board_type}-{board.board_name}】底背离分析失败：{exc}")
-        time.sleep(REQUEST_SLEEP_SECONDS)
+        wait_between_boards(index < len(boards))
 
     if processed_board_count == 0:
         raise RuntimeError("所有板块行情均获取失败")

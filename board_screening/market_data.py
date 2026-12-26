@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import random
 import sqlite3
 import time
 from dataclasses import dataclass
@@ -18,6 +19,8 @@ BOARD_TYPE_INDUSTRY = "行业"
 BOARD_TYPE_CONCEPT = "概念"
 RETRY_TIMES = 3
 REQUEST_SLEEP_SECONDS = 0.8
+BOARD_RETRY_DELAYS_SECONDS = (15, 45, 90)
+BOARD_INTERVAL_SECONDS = (1.5, 2.0)
 CACHE_OVERLAP_DAYS = 7
 KLINE_COLUMNS = ["date", "open", "high", "low", "close", "volume", "amount"]
 
@@ -101,8 +104,9 @@ def fetch_board_kline_with_retry(
     end_date: str,
     fetcher: Callable[[BoardInfo, str, str], pd.DataFrame] = fetch_board_kline,
 ) -> pd.DataFrame | None:
-    """重试单个板块行情，连续失败后返回空结果供上层决定是否回退缓存。"""
-    for attempt in range(1, RETRY_TIMES + 1):
+    """单次失败后按递增间隔重试，最终失败交由上层回退缓存。"""
+    total_attempts = len(BOARD_RETRY_DELAYS_SECONDS) + 1
+    for attempt in range(1, total_attempts + 1):
         try:
             return fetcher(board, start_date, end_date)
         except Exception as exc:
@@ -111,13 +115,26 @@ def fetch_board_kline_with_retry(
                 board.board_type,
                 board.board_name,
                 attempt,
-                RETRY_TIMES,
+                total_attempts,
                 exc,
             )
-            if attempt < RETRY_TIMES:
-                time.sleep(REQUEST_SLEEP_SECONDS * attempt)
+            if attempt < total_attempts:
+                retry_delay = BOARD_RETRY_DELAYS_SECONDS[attempt - 1]
+                logging.info(
+                    "板块【%s-%s】将在 %s 秒后重试。",
+                    board.board_type,
+                    board.board_name,
+                    retry_delay,
+                )
+                time.sleep(retry_delay)
     logging.error("【%s-%s】连续获取失败。", board.board_type, board.board_name)
     return None
+
+
+def wait_between_boards(has_next_board: bool) -> None:
+    """板块行情请求之间随机等待 1.5 至 2 秒。"""
+    if has_next_board:
+        time.sleep(random.uniform(*BOARD_INTERVAL_SECONDS))
 
 
 def normalize_kline(raw_frame: pd.DataFrame) -> pd.DataFrame:

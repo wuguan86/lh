@@ -29,7 +29,6 @@ from board_screening.enrichment import DataEnricher
 from board_screening.market_data import (
     BOARD_TYPE_CONCEPT,
     BOARD_TYPE_INDUSTRY,
-    REQUEST_SLEEP_SECONDS,
     BoardInfo,
     CachedKlineProvider,
     KlineCache,
@@ -38,6 +37,7 @@ from board_screening.market_data import (
     get_all_boards,
     get_date_range,
     normalize_kline,
+    wait_between_boards,
 )
 from board_screening.models import (
     ScreeningOutput,
@@ -334,7 +334,7 @@ def run_screening(
                 raw_df = fetch_board_kline_with_retry(board, start_date, end_date)
                 if raw_df is None:
                     warning_messages.append(f"【{board.board_type}-{board.board_name}】日 K 数据获取失败")
-                    time.sleep(REQUEST_SLEEP_SECONDS)
+                    wait_between_boards(index < len(boards))
                     continue
                 kline_df = normalize_kline(raw_df)
             else:
@@ -346,6 +346,7 @@ def run_screening(
                 )
                 warning_messages.extend(cached_result.warnings)
                 if cached_result.frame is None:
+                    wait_between_boards(index < len(boards))
                     continue
                 kline_df = cached_result.frame
             if required_trade_date:
@@ -364,7 +365,7 @@ def run_screening(
         except Exception as exc:
             logging.exception("分析【%s-%s】失败，原因：%s", board.board_type, board.board_name, exc)
             warning_messages.append(f"【{board.board_type}-{board.board_name}】分析失败：{exc}")
-            time.sleep(REQUEST_SLEEP_SECONDS)
+            wait_between_boards(index < len(boards))
             continue
 
         if matched_record is not None:
@@ -375,8 +376,7 @@ def run_screening(
                 f"偏离率 {matched_record['目标偏离率']}。"
             )
 
-        # 正常请求之间也保留固定延时，避免连续遍历时对源站造成过高压力。
-        time.sleep(REQUEST_SLEEP_SECONDS)
+        wait_between_boards(index < len(boards))
 
     if processed_board_count == 0 or not latest_trade_dates:
         raise RuntimeError("所有板块行情均获取失败")
